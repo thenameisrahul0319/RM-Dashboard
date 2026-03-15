@@ -1,0 +1,364 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>Advanced Sales Performance Dashboard</title>
+
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+
+<style>
+
+body{
+font-family: 'Segoe UI';
+background: linear-gradient(135deg,#cfe9ff,#e8f4ff);
+margin:0;
+padding:30px;
+}
+
+h1{
+text-align:center;
+margin-bottom:20px;
+}
+
+.glass{
+background: rgba(255,255,255,0.45);
+backdrop-filter: blur(10px);
+border-radius:15px;
+padding:20px;
+box-shadow:0 8px 30px rgba(0,0,0,0.1);
+}
+
+.kpi-container{
+display:flex;
+gap:20px;
+margin-bottom:25px;
+flex-wrap:wrap;
+}
+
+.kpi{
+flex:1;
+text-align:center;
+min-width:200px;
+}
+
+.kpi h2{
+margin:0;
+font-size:28px;
+}
+
+.controls{
+display:flex;
+gap:20px;
+margin-bottom:20px;
+flex-wrap:wrap;
+}
+
+.grid{
+display:grid;
+grid-template-columns: repeat(auto-fit,minmax(400px,1fr));
+gap:20px;
+}
+
+.chart{
+height:400px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+th,td{
+padding:8px;
+border-bottom:1px solid #ddd;
+text-align:left;
+}
+
+input,select{
+padding:8px;
+border-radius:6px;
+border:1px solid #ccc;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Sales Performance Intelligence Dashboard</h1>
+
+<input type="file" id="upload" accept=".json">
+
+<div class="controls">
+<select id="cityFilter"></select>
+<select id="areaFilter"></select>
+</div>
+
+<div class="kpi-container">
+
+<div class="glass kpi">
+<h4>Total Sales</h4>
+<h2 id="sales"></h2>
+</div>
+
+<div class="glass kpi">
+<h4>Total Commission</h4>
+<h2 id="commission"></h2>
+</div>
+
+<div class="glass kpi">
+<h4>Total Bookings</h4>
+<h2 id="bookings"></h2>
+</div>
+
+<div class="glass kpi">
+<h4>Avg Commission</h4>
+<h2 id="avgCom"></h2>
+</div>
+
+</div>
+
+
+<div class="grid">
+
+<div class="glass"><div id="salesHotel" class="chart"></div></div>
+<div class="glass"><div id="bookingHotel" class="chart"></div></div>
+<div class="glass"><div id="commissionHotel" class="chart"></div></div>
+<div class="glass"><div id="avgCommissionHotel" class="chart"></div></div>
+<div class="glass"><div id="salesArea" class="chart"></div></div>
+<div class="glass"><div id="bookingArea" class="chart"></div></div>
+<div class="glass"><div id="scatterSalesBooking" class="chart"></div></div>
+<div class="glass"><div id="scatterCommissionSales" class="chart"></div></div>
+<div class="glass"><div id="treemapRevenue" class="chart"></div></div>
+<div class="glass"><div id="revenueShare" class="chart"></div></div>
+
+</div>
+
+<br><br>
+
+<div class="glass">
+
+<h3>Hotel Performance Table</h3>
+
+<input type="text" id="search" placeholder="Search hotel">
+
+<table id="table">
+
+<thead>
+<tr>
+<th>Hotel</th>
+<th>Area</th>
+<th>City</th>
+<th>Bookings</th>
+<th>Sales</th>
+<th>Commission</th>
+</tr>
+</thead>
+
+<tbody></tbody>
+
+</table>
+
+</div>
+
+<script>
+
+let originalData=[]
+
+document.getElementById("upload").addEventListener("change",function(e){
+
+const reader=new FileReader()
+
+reader.onload=function(event){
+
+originalData=JSON.parse(event.target.result)
+
+initializeFilters(originalData)
+
+updateDashboard(originalData)
+
+}
+
+reader.readAsText(e.target.files[0])
+
+})
+
+function initializeFilters(data){
+
+let cities=[...new Set(data.map(d=>d.City))]
+let areas=[...new Set(data.map(d=>d.Area))]
+
+let cityFilter=document.getElementById("cityFilter")
+let areaFilter=document.getElementById("areaFilter")
+
+cityFilter.innerHTML="<option value='all'>All Cities</option>"
+areaFilter.innerHTML="<option value='all'>All Areas</option>"
+
+cities.forEach(c=>{
+cityFilter.innerHTML+=`<option value="${c}">${c}</option>`
+})
+
+areas.forEach(a=>{
+areaFilter.innerHTML+=`<option value="${a}">${a}</option>`
+})
+
+cityFilter.onchange=applyFilters
+areaFilter.onchange=applyFilters
+
+}
+
+function applyFilters(){
+
+let city=document.getElementById("cityFilter").value
+let area=document.getElementById("areaFilter").value
+
+let filtered=originalData.filter(d=>
+(city==="all"||d.City===city)&&
+(area==="all"||d.Area===area)
+)
+
+updateDashboard(filtered)
+
+}
+
+function updateDashboard(data){
+
+if(data.length===0){
+return
+}
+
+let hotels=data.map(d=>d["Hotel Name"])
+let sales=data.map(d=>d["Total Sales"])
+let bookings=data.map(d=>d["Total Bookings"])
+let commission=data.map(d=>d["Commission"])
+let avg=data.map(d=>d["AVG. Commission"])
+let areas=data.map(d=>d.Area)
+
+let totalSales=sales.reduce((a,b)=>a+b,0)
+let totalBookings=bookings.reduce((a,b)=>a+b,0)
+let totalCommission=commission.reduce((a,b)=>a+b,0)
+
+document.getElementById("sales").innerText=totalSales.toLocaleString()
+document.getElementById("bookings").innerText=totalBookings
+document.getElementById("commission").innerText=totalCommission.toLocaleString()
+document.getElementById("avgCom").innerText=(totalCommission/totalBookings).toFixed(2)
+
+Plotly.newPlot("salesHotel",[{
+x:hotels,
+y:sales,
+type:"bar"
+}],{title:"Top Hotels by Sales"})
+
+Plotly.newPlot("bookingHotel",[{
+x:hotels,
+y:bookings,
+type:"bar"
+}],{title:"Bookings by Hotel"})
+
+Plotly.newPlot("commissionHotel",[{
+x:hotels,
+y:commission,
+type:"bar"
+}],{title:"Commission by Hotel"})
+
+Plotly.newPlot("avgCommissionHotel",[{
+x:hotels,
+y:avg,
+type:"bar"
+}],{title:"Average Commission by Hotel"})
+
+let areaSales={}
+
+data.forEach(d=>{
+areaSales[d.Area]=(areaSales[d.Area]||0)+d["Total Sales"]
+})
+
+Plotly.newPlot("salesArea",[{
+labels:Object.keys(areaSales),
+values:Object.values(areaSales),
+type:"pie"
+}],{title:"Sales by Area"})
+
+let areaBookings={}
+
+data.forEach(d=>{
+areaBookings[d.Area]=(areaBookings[d.Area]||0)+d["Total Bookings"]
+})
+
+Plotly.newPlot("bookingArea",[{
+x:Object.keys(areaBookings),
+y:Object.values(areaBookings),
+type:"bar"
+}],{title:"Bookings by Area"})
+
+Plotly.newPlot("scatterSalesBooking",[{
+x:bookings,
+y:sales,
+mode:"markers",
+text:hotels
+}],{title:"Sales vs Bookings",xaxis:{title:"Bookings"},yaxis:{title:"Sales"}})
+
+Plotly.newPlot("scatterCommissionSales",[{
+x:sales,
+y:commission,
+mode:"markers",
+text:hotels
+}],{title:"Commission vs Sales",xaxis:{title:"Sales"},yaxis:{title:"Commission"}})
+
+Plotly.newPlot("treemapRevenue",[{
+labels:hotels,
+parents:areas,
+values:sales,
+type:"treemap"
+}],{title:"Revenue Distribution"})
+
+let share=sales.map(s=>((s/totalSales)*100).toFixed(2))
+
+Plotly.newPlot("revenueShare",[{
+labels:hotels,
+values:share,
+type:"pie"
+}],{title:"Revenue Contribution %"})
+
+updateTable(data)
+
+}
+
+function updateTable(data){
+
+let tbody=document.querySelector("#table tbody")
+
+tbody.innerHTML=""
+
+data.forEach(d=>{
+
+tbody.innerHTML+=`
+<tr>
+<td>${d["Hotel Name"]}</td>
+<td>${d.Area}</td>
+<td>${d.City}</td>
+<td>${d["Total Bookings"]}</td>
+<td>${d["Total Sales"]}</td>
+<td>${d["Commission"]}</td>
+</tr>
+`
+})
+
+}
+
+document.getElementById("search").addEventListener("keyup",function(){
+
+let val=this.value.toLowerCase()
+
+document.querySelectorAll("#table tbody tr").forEach(row=>{
+row.style.display=row.innerText.toLowerCase().includes(val)?"":"none"
+})
+
+})
+
+</script>
+
+</body>
+</html>
